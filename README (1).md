@@ -2,34 +2,6 @@
 
 # 🔐 SSH Log Analysis using Splunk
 
-<img width="638" height="193" alt="image" src="https://github.com/user-attachments/assets/0944d89c-51dd-4489-a997-d8c6432a5407" />
-
-![Splunk](https://img.shields.io/badge/SIEM-Splunk-success?style=for-the-badge\&logo=splunk)
-![Cybersecurity](https://img.shields.io/badge/Domain-Cybersecurity-blue?style=for-the-badge\&logo=securityscorecard)
-![SOC](https://img.shields.io/badge/Role-SOC%20Analyst-purple?style=for-the-badge)
-![Status](https://img.shields.io/badge/Project-Completed-brightgreen?style=for-the-badge)
-
----
-</div>
-
-## 📌 Project Overview
-
-This project demonstrates **SSH authentication log analysis** using **Splunk SIEM** to detect malicious activity such as brute-force attacks, unauthorized access attempts, and suspicious SSH behavior.
-
-It simulates **real-world SOC analyst workflows**, including log ingestion, SPL queries, dashboards, and alerting.
-
----
-
-## 🎯 Objectives
-
-The project aims to detect and analyze:
-
-* ✅ **Successful SSH logins** (source and destination analysis)
-* ❌ **Failed login attempts** (password guessing & spraying)
-* 🚨 **Multiple failed authentication attempts** (brute-force indicators)
-* 🔍 **Connections without authentication** (SSH probing or scanning)
-
----
 
 ## 🧪 Lab Setup & Prerequisites
 
