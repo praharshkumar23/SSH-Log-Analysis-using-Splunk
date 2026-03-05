@@ -1,7 +1,7 @@
 
 <div align="center">
 
-# 🔒 SSH Attack Defense Dashboard **v2.0** *(Production SIEM)*
+# 🔒 SSH Log Analysis using Splunk **v2.0** *(Production SIEM)*
 
 ### 🚀 **Complete Threat Detection • Risk Analysis • Global Attack Intelligence**
 
