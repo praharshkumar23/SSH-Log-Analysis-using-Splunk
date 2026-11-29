@@ -244,3 +244,41 @@ index=ssh_logs host="LinuxNew" sourcetype="_json" $time_range$
 3. ✅ Recruiter-ready portfolio project!
 ```
 
+
+
+## Beginner-Friendly Terms & Query Guide
+
+| Term | Plain-English meaning |
+|---|---|
+| **SSH (Secure Shell)** | A protocol used to connect securely to another computer, commonly a Linux server. |
+| **Authentication** | The process of checking whether a user or system is allowed to sign in. |
+| **Failed login** | An authentication attempt that did not succeed. Several failures may be normal, but repeated failures can indicate password guessing. |
+| **Brute-force attack** | Repeatedly trying different passwords or credentials to gain access to an account. |
+| **TCP/22** | TCP port 22 is the default network port commonly used by SSH. |
+| **Source IP** | The IP address from which a connection attempt originated. It does not always identify the person behind the activity. |
+| **SIEM** | A platform that collects and searches logs from many systems to support security monitoring and investigations. |
+| **Index** | The data location in Splunk that stores searchable events, such as `ssh_logs` in this lab. |
+| **Sourcetype** | A label Splunk uses to understand the format and structure of incoming events. |
+| **SPL** | Splunk Search Processing Language — commands used to filter, count, group, and investigate events. |
+| **Dashboard panel** | One visual component on a dashboard, such as a chart, table, or single-value metric. |
+| **GeoIP** | A lookup that estimates geographic information associated with an IP address. It can be imprecise and does not prove a user's physical location. |
+| **IOC** | An Indicator of Compromise, such as a suspicious IP address or file hash. It should be checked against other evidence. |
+| **False positive** | An alert that appears suspicious but is legitimate after investigation. |
+| **Severity** | A label used to communicate how serious an event may be. Severity should reflect evidence and business impact, not only a raw count. |
+
+### Reading a typical SPL query
+
+In a query such as `index=ssh_logs | stats count by username | sort -count`, the first part selects SSH events, `stats` counts events for each username, and `sort -count` places the most frequent usernames first. The results help prioritize review; they do not automatically prove an attack.
+
+**Lab note:** Any counts, percentages, IPs, or country totals shown above are tied to the included dataset and its time range. Validate them against the actual events before using them as findings.
+
+
+---
+
+## Maintainer & Learning Notes
+
+Maintained by **Praharsh Kumar** as part of an entry-level cybersecurity and technical learning portfolio. This README is written to help beginners understand the purpose of the project and the terms used in it.
+
+When reusing any dataset, screenshot, sample log, code, or other third-party material, keep the original author's credit and follow the source project's license. Existing source references in this README are retained.
+
+[GitHub](https://github.com/praharshkumar23) · [LinkedIn](https://www.linkedin.com/in/praharshkumar23)
