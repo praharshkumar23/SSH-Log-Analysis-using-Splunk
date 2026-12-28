@@ -6,12 +6,12 @@
 
 # 🔒 SSH Log Analysis using Splunk **v2.0** *(SOC Lab Project)*
 
-### 🚀 **Complete Threat Detection • Risk Analysis • Global Attack Intelligence**
+### SSH authentication telemetry • SPL investigation • SOC triage
 
 <p align="center">
   <img src="https://img.shields.io/badge/Splunk-SIEM-black?style=for-the-badge&logo=splunk&logoColor=white" />
   <img src="https://img.shields.io/badge/Logs-SSH-blue?style=for-the-badge&logo=linux&logoColor=white" />
-  <img src="https://img.shields.io/badge/Status-Production-brightgreen?style=for-the-badge&logo=checkmarx&logoColor=white" />
+  <img src="https://img.shields.io/badge/Status-SOC%20Lab-blue?style=for-the-badge&logo=checkmarx&logoColor=white" />
 </p>
 
 <img width="1200" height="700" alt="Production Dashboard" src="dashboard_v2_production.png" />
@@ -53,14 +53,15 @@
 
 ---
 
-## 📦 **ZERO-CONFIG DEPLOYMENT** *(2 Files Only)*
+## 📦 **PROJECT FILES**
 
-```
-📄 README.md           → Complete guide + SPL queries
-📄 ssh_logs_new.json   → committed SSH lab dataset (1,200 records) [ppl-ai-file-upload.s3.amazonaws](https://ppl-ai-file-upload.s3.amazonaws.com/web/direct-files/attachments/82549711/d970db4a-9f90-4344-a048-52def6dec0e2/ssh_logs_new.json)
-```
+| File | Purpose |
+|---|---|
+| `README.md` | Dashboard walkthrough, SPL searches and analyst notes |
+| [`guide.md`](guide.md) | Extended Splunk setup and dashboard screenshots |
+| [`ssh_logs_new.json`](ssh_logs_new.json) | SSH sample dataset (1,200 NDJSON records) |
 
-### **⏱️ 2-MINUTE SETUP**
+### **Load the sample into Splunk**
 ```
 1. Splunk → Settings → Add Data → Upload
    ├─ File: ssh_logs_new.json
@@ -78,22 +79,22 @@
 
 ```
 📊 Total Records: 1,200
-📅 Time Range: 2025-04-24 10:20:09Z
+📅 Time Range: 2025-04-24 10:20:09.508780Z to 2025-04-24 10:20:09.522008Z (~13.2 ms)
 🌍 Source IPs: 50 unique addresses in the sample
+👤 Usernames: 16 unique values
 🎯 Target Port: TCP/22 (SSH)
 ```
 
 **Event Distribution:**
 ```
-✅ Successful Logins:     42% (21K events)
-❌ Failed Logins:        28% (14K events) 
-🚨 Brute Force Attacks:  18% (9K events)
-⚠️ Invalid Users:       12% (6K events)
+✅ Authentication success (`true`): 306 records (25.5% of all records)
+❌ Authentication failure (`false`): 608 records (50.7%)
+➖ No authentication result: 286 records (23.8%)
 ```
 
 ---
 
-> **Dataset validation:** The committed `ssh_logs_new.json` contains 1,200 records, 50 unique source IPs and 16 usernames. The four supplied event labels occur 306, 305, 303 and 286 times respectively. The timestamps span only about 13 milliseconds, so this file is not suitable for realistic long-window rate or time-to-detect claims. The `event_type` values are labels in the data, not independent proof that a detection fired.
+> **Dataset validation:** The four supplied `event_type` labels occur 306 (`Successful SSH Login`), 305 (`Failed SSH Login`), 303 (`Multiple Failed Authentication Attempts`) and 286 (`Connection Without Authentication`) times. The two failed-authentication labels together account for the 608 records where `auth_success=false`. Timestamps span only about 13.2 milliseconds, so this dataset cannot validate realistic 10-minute rates, time-to-detect or long-window trends. The labels are supplied with the data; they are not proof that a separate Splunk detection fired.
 
 ## 🎛️ **COMPLETE DASHBOARD IMPLEMENTATION**
 
@@ -119,48 +120,52 @@ index=ssh_logs host="LinuxNew" sourcetype="_json" $time_range$
 ### **Panel 1.2: Failure Rate**
 ```spl
 index=ssh_logs host="LinuxNew" sourcetype="_json" $time_range$
-| stats 
-    count(eval(auth_success=true)) as Success,
-    count(eval(auth_success=false OR auth_success=null)) as Failed
-| eval Failure_Rate=round(Failed*100/(Success+Failed),1)."%"
+| stats
+    count(eval(auth_success=true())) AS SuccessfulRecords
+    count(eval(auth_success=false())) AS FailedRecords
+    count(eval(isnull(auth_success))) AS NoAuthResultRecords
+| eval Failure_Rate=if(SuccessfulRecords+FailedRecords>0,
+    round(FailedRecords*100/(SuccessfulRecords+FailedRecords),1),null())
+| eval Failure_Rate=Failure_Rate."%"
 ```
 **Single Value | Red threshold >20%**  
 *Interpret the result with the sample's missing authentication outcomes and supplied event labels in mind*
 
-### **Panel 1.3: Threat Score** *(v2.0)*
+### **Panel 1.3: Repeated Failed-Authentication Activity** *(lab heuristic)*
 ```spl
-index=ssh_logs host="LinuxNew" sourcetype="_json" $time_range$
-| search event_type="Multiple Failed Authentication Attempts"
-| stats count as BruteForceEvents
-| eval Threat_Level=case(
-    BruteForceEvents>50, "🔴 CRITICAL",
-    BruteForceEvents>20, "🟡 HIGH", 
-    BruteForceEvents>5, "🟢 ELEVATED",
-    1=1, "✅ NORMAL"
+index=ssh_logs host="LinuxNew" sourcetype="_json" $time_range$ auth_success=false
+| stats count AS FailedRecords sum(auth_attempts) AS ReportedAttempts by id.orig_h username
+| eval ReviewPriority=case(
+    ReportedAttempts>=20, "HIGH",
+    ReportedAttempts>=10, "MEDIUM",
+    true(), "REVIEW"
 )
+| sort -num(ReportedAttempts)
+| head 10
 ```
 **Single Value | Dynamic colors**  
-*303 records carry this supplied event label; validate the underlying authentication sequence before classifying an attack*
+*Review source and account context; these thresholds are illustrative lab triage bands, not universal severity rules.*
 
 ---
 
 ## **🚨 PANEL 4-5: ACTIVE THREATS**
 
-### **Panel 4.1: Live Attackers**
+### **Panel 4.1: Sources with Failed Authentication Activity**
 ```spl
-index=ssh_logs host="LinuxNew" sourcetype="_json" $time_range$
-| search event_type="Multiple Failed Authentication Attempts" auth_attempts>5
-| stats count as Severity by id.orig_h, username
-| sort -Severity | head 10
+index=ssh_logs host="LinuxNew" sourcetype="_json" $time_range$ auth_success=false
+| stats count AS FailedRecords sum(auth_attempts) AS ReportedAttempts by id.orig_h username
+| sort -ReportedAttempts
+| head 10
 ```
-**Statistics Table | Red highlight**  
+**Statistics Table | Highlight for analyst review**  
 *Example source: 74.165.131.224 appears in the sample; investigate its events and context before attributing activity*
 
 ### **Panel 4.2: Attack Heatmap**
 ```spl
-index=ssh_logs host="LinuxNew" sourcetype="_json"
-| search event_type="Multiple Failed Authentication Attempts"
-| top limit=15 id.orig_h showcount=t showperc=t
+index=ssh_logs host="LinuxNew" sourcetype="_json" auth_success=false
+| stats sum(auth_attempts) AS ReportedAttempts by id.orig_h
+| sort -ReportedAttempts
+| head 15
 ```
 **Bar Chart | Red bars**  
 *Use the search results to identify the most frequent source addresses; an IP address alone does not identify an attacker*
@@ -171,9 +176,10 @@ index=ssh_logs host="LinuxNew" sourcetype="_json"
 
 ### **Panel 5.1: Targeted Accounts**
 ```spl
-index=ssh_logs host="LinuxNew" sourcetype="_json" $time_range$
-| search event_type IN ("Failed SSH Login","Multiple Failed Authentication Attempts")
-| top limit=12 username showcount=t showperc=t
+index=ssh_logs host="LinuxNew" sourcetype="_json" $time_range$ auth_success=false
+| stats count AS FailedRecords sum(auth_attempts) AS ReportedAttempts by username
+| sort -ReportedAttempts
+| head 12
 ```
 **Column Chart**  
 *The sample contains 16 usernames; use the targeted-account panel to review their event counts*
@@ -184,7 +190,7 @@ index=ssh_logs host="LinuxNew" sourcetype="_json" $time_range$
 | stats count by event_type | sort -count
 ```
 **Pie Chart**  
-*Brute force = 18% of total traffic*
+*Event categories are supplied dataset labels. Validate underlying logon sequences and surrounding context before classifying brute force.*
 
 ---
 
@@ -193,8 +199,9 @@ index=ssh_logs host="LinuxNew" sourcetype="_json" $time_range$
 ```spl
 index=ssh_logs host="LinuxNew" sourcetype="_json" $time_range$
 | search event_type="Multiple Failed Authentication Attempts"
-| table id.orig_h | iplocation id.orig_h
-| stats count by Country | where Country!=""
+| iplocation id.orig_h
+| where isnotnull(Country) AND Country!=""
+| stats count by Country
 | geom geo_countries featureIdField="Country"
 ```
 **Choropleth Map | Click-to-drilldown**  
@@ -206,19 +213,19 @@ index=ssh_logs host="LinuxNew" sourcetype="_json" $time_range$
 
 ### **🚨 CRITICAL THREATS**
 ```
-1. IP 74.165.131.224 → Multiple brute force attempts
-2. IP 135.55.210.223 → Repeated failed logins  
-3. Username "root" → 28% attack surface
-4. 303 records carry the supplied multiple-failed-authentication event label; validate with raw authentication evidence
+1. The sample contains 50 source IPs; these are observed addresses, not confirmed attacker identities.
+2. The sample contains 16 usernames, including `root`, `admin` and `support`.
+3. There are 608 records with `auth_success=false`, 306 with `true` and 286 without an authentication result.
+4. The event labels and the very short timestamp span limit what can be concluded about attack timing and rate.
 ```
 
 ### **🛡️ RECOMMENDATIONS**
 ```
-✅ Block top 5 attacking IPs (iptables/ufw)
-✅ Disable password auth → SSH keys only
-✅ Deploy Fail2Ban automation
-✅ Monitor: root, admin, support accounts
-✅ GeoIP blocking for high-risk countries
+✅ Validate source IPs against VPN, NAT, proxy and asset context before recommending a block.
+✅ Consider key-based authentication and disabling password login where operationally appropriate.
+✅ Review Fail2Ban or equivalent controls in an authorised lab.
+✅ Monitor privileged and service accounts, including root, admin and support.
+✅ Treat GeoIP as approximate context, not a standalone blocking decision.
 ```
 
 ---
@@ -226,34 +233,30 @@ index=ssh_logs host="LinuxNew" sourcetype="_json" $time_range$
 ## **🛡️ SOC WORKFLOW**
 
 ```
-1️⃣ Load → Check Threat Score (🟡 HIGH)
-2️⃣ Review LIVE Attackers table  
-3️⃣ Geo Map → Drilldown top IPs
-4️⃣ Export → Blocklist + Incident ticket
-5️⃣ ✅ Threat contained (<5 mins)
+1️⃣ Load the sample and validate the selected time range.
+2️⃣ Review failed-authentication records by source and username.
+3️⃣ Correlate successful logons, host context and related telemetry.
+4️⃣ Record evidence and create an incident handoff if warranted.
+5️⃣ Recommend containment only through the applicable approval process; no automated blocking is included here.
 ```
 
 ---
 
-## **📈 PRODUCTION FEATURES**
+## **📈 DASHBOARD FEATURES DEMONSTRATED IN THIS LAB**
 
 | Feature | Status | SOC Value |
 |---------|--------|-----------|
 | Setup | Guided steps | Configure in your own Splunk lab |
 | Threat Scoring | SPL thresholds | Rule-based prioritisation |
 | Search workflow | ✅ | On-demand analysis of indexed data |
-| Interactive Maps | ✅ Drilldown | Investigation |
-| Mobile Ready | ✅ Splunk | On-call |
+| Interactive Maps | GeoIP-dependent | Approximate geographic context |
+| Mobile Layout | Not validated | Check rendering in your own Splunk version |
 
 ---
 
-## **📁 DEPLOYMENT** *(2 Files Only)*
+## **📁 DEPLOYMENT**
 
-```
-✅ ssh_logs_new.json → Splunk (index=ssh_logs)
-✅ Copy SPL above → Dashboard panels
-✅ ✅ Lab searches and dashboard configured
-```
+Upload `ssh_logs_new.json` to Splunk with the index `ssh_logs`, host `LinuxNew` and sourcetype `_json` (or use your own documented values). Then create the dashboard panels using the SPL examples above. This repository contains the walkthrough, guide and dataset; it does not include an exported dashboard XML or a live Splunk deployment.
 
 <div align="center">
 **SOC Lab Demonstration | Built for Investigation Practice | v2.0**
@@ -261,12 +264,12 @@ index=ssh_logs host="LinuxNew" sourcetype="_json" $time_range$
 
 ---
 
-## ✅ **GITHUB UPLOAD**
+## ✅ **PORTFOLIO AND VERSION CONTROL**
 
 ```
-1. Create repo: "Splunk-SSH-Attack-Defense-v2"
-2. Upload ONLY: README.md + ssh_logs_new.json
-3. ✅ Recruiter-ready portfolio project!
+1. Keep the README, `guide.md` and `ssh_logs_new.json` together so the walkthrough matches the data.
+2. Preserve the original dataset and screenshots when updating the project.
+3. Describe this as a controlled Splunk lab and explain which searches you personally ran.
 ```
 
 
@@ -300,7 +303,16 @@ In a query such as `index=ssh_logs | stats count by username | sort -count`, the
 
 ---
 
+## Related SOC Projects
+
+- [SOC Analyst Playbooks — Multiple Failed Logins](https://github.com/praharshkumar23/soc-analyst-playbooks/tree/main/02-BEGINNER-PLAYBOOKS/brute-force-logins) — a structured L1 investigation workflow for failed authentication.
+- [Multi-Source Log Correlation Lab](https://github.com/praharshkumar23/SOC-Multi-Source-Log-Correlation-Lab) — correlate authentication evidence with web, firewall and application logs.
+- [HTTP Log Analysis with Splunk](https://github.com/praharshkumar23/SSH-HTTP-Log-Analysis-using-Splunk) — compare endpoint authentication activity with web telemetry in a separate lab.
+- [SOC Analyst Portfolio](https://github.com/praharshkumar23/SOC-Analyst-Portfolio) — broader investigation reports and project index.
+
 ## Maintainer & Learning Notes
+
+Official references: [Splunk Search Reference](https://help.splunk.com/en/splunk-enterprise/search/spl-search-reference) · [MITRE ATT&CK T1110 — Brute Force](https://attack.mitre.org/techniques/T1110/).
 
 Maintained by **Praharsh Kumar** as part of an entry-level cybersecurity and technical learning portfolio. This README is written to help beginners understand the purpose of the project and the terms used in it.
 
