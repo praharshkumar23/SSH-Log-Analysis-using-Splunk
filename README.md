@@ -14,7 +14,7 @@
   <img src="https://img.shields.io/badge/Status-SOC%20Lab-blue?style=for-the-badge&logo=checkmarx&logoColor=white" />
 </p>
 
-<img width="1200" height="700" alt="SSH dashboard image referenced by the original README; asset not currently tracked" src="dashboard_v2_production.png" />
+<img width="1200" alt="Splunk dashboard panel showing successful SSH source IP activity" src="https://github.com/user-attachments/assets/925a735f-92a1-41ca-9a24-0d0eb520a24a" />
 
 </div>
 
