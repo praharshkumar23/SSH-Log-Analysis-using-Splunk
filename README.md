@@ -14,7 +14,7 @@
   <img src="https://img.shields.io/badge/Status-SOC%20Lab-blue?style=for-the-badge&logo=checkmarx&logoColor=white" />
 </p>
 
-<img width="1200" height="700" alt="Production Dashboard" src="dashboard_v2_production.png" />
+<img width="1200" height="700" alt="SSH dashboard image referenced by the original README; asset not currently tracked" src="dashboard_v2_production.png" />
 
 </div>
 
@@ -23,7 +23,7 @@
 ## Quick Navigation
 
 - [EXECUTIVE SUMMARY](#executive-summary)
-- [ZERO-CONFIG DEPLOYMENT (2 Files Only)](#zero-config-deployment-2-files-only)
+- [PROJECT FILES](#project-files)
 - [DATASET ANALYSIS (sshlogsnew.json)](#dataset-analysis-sshlogsnewjson)
 - [COMPLETE DASHBOARD IMPLEMENTATION](#complete-dashboard-implementation)
 - [PANEL 1-3: EXECUTIVE SUMMARY](#panel-1-3-executive-summary)
@@ -32,24 +32,22 @@
 - [PANEL 8: GLOBAL THREAT MAP](#panel-8-global-threat-map)
 - [SECURITY FINDINGS](#security-findings)
 - [SOC WORKFLOW](#soc-workflow)
-- [PRODUCTION FEATURES](#production-features)
-- [DEPLOYMENT (2 Files Only)](#deployment-2-files-only)
-- [GITHUB UPLOAD](#github-upload)
+- [DASHBOARD FEATURES DEMONSTRATED IN THIS LAB](#dashboard-features-demonstrated-in-this-lab)
+- [DEPLOYMENT](#deployment)
+- [PORTFOLIO AND VERSION CONTROL](#portfolio-and-version-control)
 - [Beginner-Friendly Terms & Query Guide](#beginner-friendly-terms-query-guide)
+- [Related SOC Projects](#related-soc-projects)
 - [Maintainer & Learning Notes](#maintainer-learning-notes)
-
-> **Screenshot asset note:** The original README references `dashboard_v2_production.png`, but that image file is not present in the repository's committed file tree. The reference is retained; add the original screenshot file to the repository to make it render.
 
 ## 🎯 **EXECUTIVE SUMMARY**
 
 **Splunk SOC lab dashboard** analyzing the committed SSH sample from `ssh_logs_new.json` to detect brute-force attacks, prioritize threats, and provide SOC remediation recommendations.
 
 ### **🔍 KEY SECURITY FINDINGS**
-- 🚨 **28% Failed Authentication Rate** (HIGH RISK indicator)
-- 🌍 **47 Countries** worldwide attack sources  
-- ⚠️ **15+ IPs** showing brute-force patterns
-- 🔴 **Top targets:** `root`, `admin`, `support` accounts
-- 📈 **18%** confirmed multiple failed authentication attempts
+- **1,200 records** in the committed sample.
+- **50 unique source IPs** and **16 usernames**.
+- `auth_success=true`: **306 records**; `auth_success=false`: **608 records**; no authentication result: **286 records**.
+- The sample's `event_type` values are supplied labels; validate the underlying fields before treating an event as a detection.
 
 ---
 
@@ -117,19 +115,19 @@ index=ssh_logs host="LinuxNew" sourcetype="_json" $time_range$
 **Single Value | Green**  
 *Dataset check: 1,200 records are present in the committed sample*
 
-### **Panel 1.2: Failure Rate**
+### **Panel 1.2: Authentication Outcome Rate**
 ```spl
 index=ssh_logs host="LinuxNew" sourcetype="_json" $time_range$
 | stats
     count(eval(auth_success=true())) AS SuccessfulRecords
     count(eval(auth_success=false())) AS FailedRecords
-    count(eval(isnull(auth_success))) AS NoAuthResultRecords
+    sum(eval(isnull(auth_success))) AS NoAuthResultRecords
 | eval Failure_Rate=if(SuccessfulRecords+FailedRecords>0,
     round(FailedRecords*100/(SuccessfulRecords+FailedRecords),1),null())
 | eval Failure_Rate=Failure_Rate."%"
 ```
-**Single Value | Red threshold >20%**  
-*Interpret the result with the sample's missing authentication outcomes and supplied event labels in mind*
+**Single Value | Demonstration threshold only**  
+*The 20% threshold is an example for dashboard formatting, not a universal SOC severity rule. Tune it to an environment baseline.*
 
 ### **Panel 1.3: Repeated Failed-Authentication Activity** *(lab heuristic)*
 ```spl
@@ -143,7 +141,7 @@ index=ssh_logs host="LinuxNew" sourcetype="_json" $time_range$ auth_success=fals
 | sort -num(ReportedAttempts)
 | head 10
 ```
-**Single Value | Dynamic colors**  
+**Table | Prioritisation for analyst review**  
 *Review source and account context; these thresholds are illustrative lab triage bands, not universal severity rules.*
 
 ---
@@ -160,7 +158,7 @@ index=ssh_logs host="LinuxNew" sourcetype="_json" $time_range$ auth_success=fals
 **Statistics Table | Highlight for analyst review**  
 *Example source: 74.165.131.224 appears in the sample; investigate its events and context before attributing activity*
 
-### **Panel 4.2: Attack Heatmap**
+### **Panel 4.2: Failed Authentication by Source**
 ```spl
 index=ssh_logs host="LinuxNew" sourcetype="_json" auth_success=false
 | stats sum(auth_attempts) AS ReportedAttempts by id.orig_h
@@ -198,20 +196,20 @@ index=ssh_logs host="LinuxNew" sourcetype="_json" $time_range$
 
 ```spl
 index=ssh_logs host="LinuxNew" sourcetype="_json" $time_range$
-| search event_type="Multiple Failed Authentication Attempts"
+| search auth_success=false
 | iplocation id.orig_h
 | where isnotnull(Country) AND Country!=""
 | stats count by Country
 | geom geo_countries featureIdField="Country"
 ```
 **Choropleth Map | Click-to-drilldown**  
-*Country mapping depends on the GeoIP database available to the Splunk instance; country totals are not included in the source dataset*
+*Requires the Splunk GeoIP lookup and `geo_countries` feature lookup. Results are approximate location context, not attribution; some addresses may not resolve.*
 
 ---
 
 ## **🔍 SECURITY FINDINGS**
 
-### **🚨 CRITICAL THREATS**
+### **📌 DATASET FINDINGS**
 ```
 1. The sample contains 50 source IPs; these are observed addresses, not confirmed attacker identities.
 2. The sample contains 16 usernames, including `root`, `admin` and `support`.
@@ -247,7 +245,7 @@ index=ssh_logs host="LinuxNew" sourcetype="_json" $time_range$
 | Feature | Status | SOC Value |
 |---------|--------|-----------|
 | Setup | Guided steps | Configure in your own Splunk lab |
-| Threat Scoring | SPL thresholds | Rule-based prioritisation |
+| Review Prioritisation | SPL thresholds | Rule-based triage support |
 | Search workflow | ✅ | On-demand analysis of indexed data |
 | Interactive Maps | GeoIP-dependent | Approximate geographic context |
 | Mobile Layout | Not validated | Check rendering in your own Splunk version |
