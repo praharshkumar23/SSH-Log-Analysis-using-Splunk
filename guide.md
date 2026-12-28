@@ -12,7 +12,7 @@
 
 ### Dataset
 
-* `ssh_log.json` (JSON-formatted SSH authentication logs)
+* `ssh_logs_new.json` (newline-delimited JSON SSH connection and authentication records; 1,200 records in the committed sample)
 
 ---
 
@@ -36,7 +36,7 @@
    <img width="1919" height="962" alt="4" src="https://github.com/user-attachments/assets/ae13ecba-5e1f-4147-86ca-8068947f21b5" />
    <img width="1919" height="963" alt="5" src="https://github.com/user-attachments/assets/b189a10a-db58-4516-8562-f49249d8f791" />
 
-4. Upload `ssh_log.json`
+4. Upload `ssh_logs_new.json`
    <img width="1919" height="1079" alt="6" src="https://github.com/user-attachments/assets/b5da78d9-74b2-4a36-b67d-53b697fe5bea" />
    <img width="1919" height="962" alt="7" src="https://github.com/user-attachments/assets/25228885-f399-4ad2-9e3a-c1ba5f16e649" />
 
@@ -88,9 +88,9 @@ index=ssh_logs
 ### SPL Query
 
 ```spl
-index=ssh_logs event_type="Failed SSH Login"
-| stats count by id.orig_h
-| sort - count
+index=ssh_logs auth_success=false
+| stats count AS failed_records sum(auth_attempts) AS reported_attempts by id.orig_h
+| sort -reported_attempts
 | head 10
 ```
 <img width="1919" height="963" alt="17" src="https://github.com/user-attachments/assets/54e6cd5a-0e94-4dbc-b72d-72d7822973ed" />
@@ -113,16 +113,17 @@ index=ssh_logs event_type="Failed SSH Login"
 ### Multiple Failed Attempts Query
 
 ```spl
-index=ssh_logs event_type="Multiple Failed Authentication Attempts"
-| stats count by id.orig_h, id.resp_h
-| where count > 5
+index=ssh_logs auth_success=false
+| stats sum(auth_attempts) AS reported_attempts count AS failed_records by id.orig_h id.resp_h
+| where reported_attempts > 5
+| sort -reported_attempts
 ```
 <img width="1919" height="962" alt="22" src="https://github.com/user-attachments/assets/f81b3c72-8616-4217-8ac9-72adea1d31e3" />
 
 ### 🚨 Alert Configuration
 
-* Trigger: **> 5 failed attempts**
-* Time Window: **10 minutes**
+* Example trigger: **more than 5 reported attempts per source**
+* Example schedule/window: **10 minutes** (configuration example only; the committed dataset's timestamps are too tightly clustered to validate this window)
 * Alert Type: Scheduled / Real-Time
 * Action: SOC notification or email
 
@@ -142,8 +143,8 @@ index=ssh_logs event_type="Multiple Failed Authentication Attempts"
 ### SPL Query
 
 ```spl
-index=ssh_logs event_type="Successful SSH Login"
-| stats count by id.orig_h, id.resp_h
+index=ssh_logs auth_success=true
+| stats count by id.orig_h id.resp_h
 ```
 <img width="1919" height="959" alt="30" src="https://github.com/user-attachments/assets/80ed5cf2-1ac5-4683-86dd-45ae158ede56" />
 
@@ -215,10 +216,10 @@ index=ssh_logs event_type="Connection Without Authentication"
 
 ## ✅ Project Outcomes
 
-✔ Real-world SOC use cases implemented
-✔ Actionable dashboards & alerts created
-✔ Improved threat detection capability
-✔ Portfolio-ready cybersecurity project
+✔ Common SOC authentication use cases exercised with sample data
+✔ Dashboard panels and an alert configuration walkthrough documented
+✔ SPL searches used to compare success, failure and unauthenticated records
+✔ Findings remain scoped to the supplied lab dataset
 
 ---
 
