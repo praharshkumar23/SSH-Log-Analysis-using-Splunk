@@ -5,9 +5,9 @@
 </p>
 
 <p align="center">
-  ![Splunk](https://img.shields.io/badge/SIEM-Splunk-000000?logo=splunk)
-  ![Telemetry](https://img.shields.io/badge/Telemetry-SSH%20%2F%20Zeek-blue)
-  ![Sample](https://img.shields.io/badge/Sample-1%2C200%20records-2F855A)
+  <img alt="Splunk" src="https://img.shields.io/badge/SIEM-Splunk-000000?logo=splunk" />
+  <img alt="Telemetry" src="https://img.shields.io/badge/Telemetry-SSH%20%2F%20Zeek-blue" />
+  <img alt="Sample" src="https://img.shields.io/badge/Sample-1%2C200%20records-2F855A" />
 </p>
 
 A Splunk lab for reviewing SSH connection and authentication records, grouping login outcomes, identifying concentrated failed-authentication activity, and documenting investigation pivots.
